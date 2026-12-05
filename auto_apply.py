@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import requests
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel
 
@@ -19,6 +20,9 @@ NAMA_LENGKAP = "Iqbal Apriand Juartono"
 LINK_CV = "https://drive.google.com/file/d/1fvlfttZBeApkaD-4eUW4QYIkciKtsnKr/view?usp=drive_link"
 LINK_PORTO = "https://iqbalapriand.my.id"
 HISTORY_FILE = Path(__file__).with_name("applied_history.json")
+GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 4.1
+GEMINI_MAX_RETRIES = 4
+_last_gemini_request_at: float | None = None
 
 # --- CREDENTIALS DARI GITHUB SECRETS ---
 SERPER_API_KEY = os.environ["SERPER_API_KEY"]
@@ -181,6 +185,32 @@ def search_official_recruitment_email(company_name: str) -> tuple[str, str] | No
     return None
 
 
+def generate_content_with_backoff(client: genai.Client, **kwargs):
+    global _last_gemini_request_at
+
+    for attempt in range(GEMINI_MAX_RETRIES + 1):
+        if _last_gemini_request_at is not None:
+            elapsed = time.monotonic() - _last_gemini_request_at
+            wait_seconds = GEMINI_MIN_REQUEST_INTERVAL_SECONDS - elapsed
+            if wait_seconds > 0:
+                time.sleep(wait_seconds)
+
+        _last_gemini_request_at = time.monotonic()
+        try:
+            return client.models.generate_content(**kwargs)
+        except genai_errors.APIError as error:
+            if str(error.code) != "429" or attempt == GEMINI_MAX_RETRIES:
+                raise
+            backoff = min(2**attempt, 30) + random.uniform(0, 1)
+            print(
+                f"Gemini rate limit reached; retrying in {backoff:.1f}s "
+                f"(attempt {attempt + 1}/{GEMINI_MAX_RETRIES})"
+            )
+            time.sleep(backoff)
+
+    raise RuntimeError("Gemini request retries exhausted")
+
+
 def analyze_and_draft(job_title: str, job_link: str, job_snippet: str) -> JobApplication:
     prompt = f"""
 Analisis informasi lowongan kerja berikut dan tentukan apakah layak dilamar.
@@ -231,7 +261,8 @@ Sumber: {job_link}
 Deskripsi: {job_snippet}
 """
     client = genai.Client(api_key=GEMINI_API_KEY)
-    response = client.models.generate_content(
+    response = generate_content_with_backoff(
+        client,
         model="gemini-3.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
