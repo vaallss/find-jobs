@@ -31,10 +31,10 @@ GMAIL_USER = os.environ["GMAIL_USER"]
 GMAIL_APP_PASSWORD = os.environ["GMAIL_APP_PASSWORD"]
 
 SEARCH_QUERIES = [
-    '("lowongan" OR "hiring" OR "we are hiring") ("fullstack" OR "frontend" OR "backend" OR "software engineer") ("remote" OR "wfh" OR "wfa" OR "internship") ("@" OR "email" OR "cv") site:linkedin.com/posts',
-    '("hiring" OR "lowongan") ("UI/UX" OR "Product Manager" OR "QA" OR "Quality Assurance" OR "tester") ("remote" OR "internship" OR "hybrid" OR "freelance") ("@" OR "kirim cv") site:linkedin.com/posts',
-    '("lowongan" OR "hiring" OR "internship" OR "magang") ("IT support" OR "graphic designer" OR "web developer" OR "react" OR "QA" OR "UI UX") ("remote" OR "wfh" OR "internship" OR "freelance") ("email" OR "kirim cv" OR "send your cv") -site:linkedin.com -pialang -trading',
-    '("lowongan" OR "hiring" OR "internship" OR "magang") ("software engineer" OR "frontend" OR "backend" OR "IT support" OR "graphic design" OR "QA") ("remote" OR "wfh" OR "hybrid" OR "freelance") site:glints.com OR site:kalibrr.com OR site:techinasia.com OR site:dealls.com',
+    '("lowongan" OR "hiring" OR "we are hiring") ("fullstack" OR "frontend" OR "backend" OR "software engineer" OR "product engineer") ("remote" OR "wfh" OR "wfa" OR "internship") ("@" OR "email" OR "cv") site:linkedin.com/posts',
+    '("hiring" OR "lowongan") ("UI/UX" OR "Product Manager" OR "Product Management" OR "Product Designer" OR "QA" OR "Quality Assurance" OR "tester") ("remote" OR "internship" OR "hybrid" OR "freelance") ("@" OR "kirim cv") site:linkedin.com/posts',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("IT support" OR "graphic designer" OR "web developer" OR "react" OR "QA" OR "UI UX" OR "product engineer" OR "product designer" OR "product management") ("remote" OR "wfh" OR "internship" OR "freelance") ("email" OR "kirim cv" OR "send your cv") -site:linkedin.com -pialang -trading',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("software engineer" OR "frontend" OR "backend" OR "IT support" OR "graphic design" OR "QA" OR "product engineer" OR "product designer" OR "product management") ("remote" OR "wfh" OR "hybrid" OR "freelance") site:glints.com OR site:kalibrr.com OR site:techinasia.com OR site:dealls.com',
 ]
 
 
@@ -227,8 +227,9 @@ DATA PELAMAR:
 - Prioritas skema (urut): Remote, Internship, WFH/WFA, Freelance, Hybrid.
 - Role yang dicari: Fullstack Developer, Frontend Developer, Backend Developer
   level junior/intern (utamakan tugas backend yang sesuai kemampuan dasar seperti
-  REST API), QA manual/automation, UI/UX Designer, Product Manager, serta role
-  IT lain yang realistis untuk kemampuan saat ini dan bisa dipelajari.
+  REST API), QA manual/automation, UI/UX Designer, Product Designer, Product
+  Manager/Product Management, Product Engineer, serta role IT lain yang
+  realistis untuk kemampuan saat ini dan bisa dipelajari.
 - Graphic Design juga boleh jika remote atau freelance.
 
 ATURAN FILTER:
@@ -243,10 +244,11 @@ ATURAN FILTER:
    judi online, MLM, atau aktivitas mencurigakan lainnya.
 4. valid=false jika posisi mewajibkan pengalaman senior (>3 tahun) atau wajib
    WFO penuh di luar Jabodetabek tanpa opsi remote/hybrid.
-5. Prioritaskan skema dan role sesuai urutan preferensi pelamar. Untuk role di
-   luar daftar, valid=true hanya jika tanggung jawabnya masih terkait IT/desain,
-   masuk akal untuk kemampuan pelamar, dan cocok untuk entry-level atau
-   dipelajari; jangan mengarang kemampuan atau pengalaman.
+5. Prioritaskan skema dan role sesuai urutan preferensi pelamar. Product
+   Engineer, Product Designer, dan Product Management juga termasuk role yang
+   dicari. Untuk role di luar daftar, valid=true hanya jika tanggung jawabnya
+   masih terkait IT/desain, masuk akal untuk kemampuan pelamar, dan cocok untuk
+   entry-level atau dipelajari; jangan mengarang kemampuan atau pengalaman.
 6. Jika valid=true, tulis subject profesional dan body yang natural dalam
    bahasa lowongan. Sesuaikan isi email dengan perusahaan, posisi, dan
    tanggung jawab yang disebutkan; tonjolkan kecocokan nyata pelamar, bukan
