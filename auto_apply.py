@@ -6,6 +6,7 @@ import smtplib
 import time
 from email.message import EmailMessage
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import requests
 from google import genai
@@ -28,8 +29,8 @@ GMAIL_APP_PASSWORD = os.environ["GMAIL_APP_PASSWORD"]
 SEARCH_QUERIES = [
     '("lowongan" OR "hiring" OR "we are hiring") ("fullstack" OR "frontend" OR "backend" OR "software engineer") ("remote" OR "wfh" OR "wfa" OR "internship") ("@" OR "email" OR "cv") site:linkedin.com/posts',
     '("hiring" OR "lowongan") ("UI/UX" OR "Product Manager" OR "QA" OR "Quality Assurance" OR "tester") ("remote" OR "internship" OR "hybrid" OR "freelance") ("@" OR "kirim cv") site:linkedin.com/posts',
-    '("lowongan" OR "hiring") ("IT support" OR "graphic designer" OR "web developer" OR "react") ("remote" OR "wfh" OR "internship" OR "freelance") ("@gmail.com" OR "@") -pialang -trading',
-    '("internship" OR "magang" OR "remote") ("software engineer" OR "frontend" OR "UI UX" OR "IT support" OR "graphic design") ("send your cv" OR "kirim cv") site:glints.com OR site:kalibrr.com OR site:techinasia.com',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("IT support" OR "graphic designer" OR "web developer" OR "react" OR "QA" OR "UI UX") ("remote" OR "wfh" OR "internship" OR "freelance") ("email" OR "kirim cv" OR "send your cv") -site:linkedin.com -pialang -trading',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("software engineer" OR "frontend" OR "backend" OR "IT support" OR "graphic design" OR "QA") ("remote" OR "wfh" OR "hybrid" OR "freelance") site:glints.com OR site:kalibrr.com OR site:techinasia.com OR site:dealls.com',
 ]
 
 
@@ -39,7 +40,7 @@ class JobApplication(BaseModel):
     company_name: str
     role_title: str
     work_scheme: str
-    hr_email: str
+    hr_email: str = ""
     email_subject: str
     email_body: str
 
@@ -62,18 +63,122 @@ def save_history(history: list[str]) -> None:
         history_file.write("\n")
 
 
-def search_jobs(query: str) -> list[dict]:
+def search_serper(query: str, *, recent_only: bool = True) -> list[dict]:
+    payload = {"q": query, "gl": "id", "hl": "id", "num": 10}
+    if recent_only:
+        payload["tbs"] = "qdr:w"
     response = requests.post(
         "https://google.serper.dev/search",
         headers={
             "X-API-KEY": SERPER_API_KEY,
             "Content-Type": "application/json",
         },
-        json={"q": query, "gl": "id", "hl": "id", "num": 10, "tbs": "qdr:w"},
+        json=payload,
         timeout=30,
     )
     response.raise_for_status()
     return response.json().get("organic", [])
+
+
+def registrable_domain(domain: str) -> str:
+    labels = domain.casefold().strip(".").split(".")
+    if len(labels) <= 2:
+        return ".".join(labels)
+    two_label_suffixes = {
+        "ac.id",
+        "ac.in",
+        "ac.nz",
+        "ac.uk",
+        "co.id",
+        "co.in",
+        "co.jp",
+        "co.nz",
+        "co.uk",
+        "com.au",
+        "com.sg",
+        "go.id",
+        "or.id",
+    }
+    if ".".join(labels[-2:]) in two_label_suffixes:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+
+def search_official_recruitment_email(company_name: str) -> tuple[str, str] | None:
+    query = (
+        f'"{company_name}" (careers OR career OR karir OR karier OR rekrutmen OR recruitment OR hiring) '
+        '(email OR contact OR "@")'
+    )
+    ignored_company_terms = {
+        "company",
+        "corp",
+        "corporation",
+        "digital",
+        "global",
+        "group",
+        "holding",
+        "holdings",
+        "inc",
+        "indonesia",
+        "ltd",
+        "limited",
+        "persero",
+        "pt",
+        "tbk",
+        "tech",
+        "technology",
+        "technologies",
+    }
+    personal_email_domains = {
+        "aol.com",
+        "gmail.com",
+        "gmx.com",
+        "hotmail.com",
+        "icloud.com",
+        "live.com",
+        "outlook.com",
+        "proton.me",
+        "protonmail.com",
+        "yahoo.com",
+    }
+    company_terms = {
+        term
+        for term in re.findall(r"[a-z0-9]+", company_name.casefold())
+        if len(term) >= 3 and term not in ignored_company_terms
+    }
+    career_pattern = re.compile(
+        r"\b(?:careers?|karir|karier|rekrutmen|recruitment|recruit|hiring|"
+        r"talent|vacancies|vacancy|lowongan|human resources|hr)\b"
+    )
+
+    for result in search_serper(query, recent_only=False):
+        link = result.get("link", "")
+        parsed_link = urlsplit(link)
+        host = (parsed_link.hostname or "").casefold().removeprefix("www.")
+        page_text = " ".join(
+            (result.get("title", ""), result.get("snippet", ""), parsed_link.path)
+        ).casefold()
+        if parsed_link.scheme != "https" or not host:
+            continue
+        if not career_pattern.search(page_text):
+            continue
+
+        for address in extract_emails(page_text):
+            email_domain = address.rsplit("@", 1)[1].casefold()
+            email_org_domain = registrable_domain(email_domain)
+            same_domain = (
+                host == email_domain
+                or host.endswith("." + email_domain)
+                or email_domain.endswith("." + host)
+            )
+            matching_company = any(term in email_org_domain for term in company_terms)
+            if (
+                email_org_domain not in personal_email_domains
+                and same_domain
+                and matching_company
+            ):
+                return address, link
+    return None
 
 
 def analyze_and_draft(job_title: str, job_link: str, job_snippet: str) -> JobApplication:
@@ -97,8 +202,9 @@ DATA PELAMAR:
 - Graphic Design juga boleh jika remote atau freelance.
 
 ATURAN FILTER:
-1. valid=false jika tidak ada alamat email rekrutmen yang tertulis jelas di
-   judul atau deskripsi lowongan.
+1. valid=false jika nama perusahaan atau detail lowongan tidak cukup jelas
+   untuk menilai kelayakannya. Jika tidak ada email di lowongan, isi hr_email
+   dengan string kosong; alamat kontak akan dicari terpisah dari sumber resmi.
 2. Utamakan perusahaan yang punya identitas jelas dan reputasi/rekam jejak yang
    dapat dipercaya. valid=false jika nama perusahaan tidak jelas, informasinya
    terlalu minim untuk menilai kredibilitas, atau ada indikasi perusahaan
@@ -116,8 +222,8 @@ ATURAN FILTER:
    tanggung jawab yang disebutkan; tonjolkan kecocokan nyata pelamar, bukan
    template generik. Jangan mengklaim pengalaman/keahlian yang tidak ada pada
    data pelamar, dan sertakan link CV serta portofolio.
-7. hr_email harus persis alamat yang tertulis di judul/deskripsi. Jangan
-   menebak atau membuat alamat email.
+7. Jika ada alamat email rekrutmen di judul/deskripsi, hr_email harus persis
+   alamat itu. Jika tidak ada, jangan menebak email dan isi hr_email dengan "".
 
 INFO LOWONGAN:
 Judul: {job_title}
@@ -139,9 +245,22 @@ Deskripsi: {job_snippet}
     return JobApplication.model_validate_json(response.text)
 
 
+def extract_emails(text: str) -> list[str]:
+    return [
+        match.group(0).rstrip(".,;:")
+        for match in re.finditer(
+            r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+            text,
+        )
+    ]
+
+
 def is_valid_email(address: str) -> bool:
     return bool(
-        re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", address)
+        re.fullmatch(
+            r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+            address,
+        )
     )
 
 
@@ -160,10 +279,15 @@ def send_application(application: JobApplication) -> None:
 def main() -> None:
     history = load_history()
     applied_addresses = {address.casefold() for address in history}
-    query = random.choice(SEARCH_QUERIES)
-    print(f"Searching with query: {query}")
+    jobs_by_link = {}
+    for query in SEARCH_QUERIES:
+        print(f"Searching with query: {query}")
+        for job in search_serper(query):
+            link = job.get("link", "").strip()
+            if link:
+                jobs_by_link.setdefault(link, job)
 
-    for job in search_jobs(query):
+    for job in jobs_by_link.values():
         title = job.get("title", "")
         link = job.get("link", "")
         snippet = job.get("snippet", "")
@@ -175,15 +299,24 @@ def main() -> None:
             continue
 
         address = application.hr_email.strip()
-        if (
-            not is_valid_email(address)
-            or address.casefold() not in source_text.casefold()
-        ):
-            print(f"Skipping {link}: recruitment email is not verifiable in the listing")
+        if not address or address.casefold() not in source_text.casefold():
+            contact = search_official_recruitment_email(application.company_name)
+            if contact is None:
+                print(
+                    f"Skipping {link}: no verifiable recruitment email on the "
+                    "company's official domain"
+                )
+                continue
+            address, contact_source = contact
+            print(f"Found company recruitment contact at {contact_source}")
+        if not is_valid_email(address):
+            print(f"Skipping {link}: recruitment email is invalid")
             continue
         if address.casefold() in applied_addresses:
             print(f"Skipping {address}: already present in application history")
             continue
+
+        application.hr_email = address
         if not application.email_subject.strip() or not application.email_body.strip():
             raise ValueError(f"Gemini returned an empty email draft for {link}")
 
