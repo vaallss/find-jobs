@@ -4,8 +4,10 @@ import random
 import re
 import smtplib
 import time
+from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
 
 import requests
@@ -20,6 +22,9 @@ NAMA_LENGKAP = "Iqbal Apriand Juartono"
 LINK_CV = "https://drive.google.com/file/d/1fvlfttZBeApkaD-4eUW4QYIkciKtsnKr/view?usp=drive_link"
 LINK_PORTO = "https://iqbalapriand.my.id"
 HISTORY_FILE = Path(__file__).with_name("applied_history.json")
+QUEUE_FILE = Path(__file__).with_name("applied_queue.json")
+TIMEZONE = ZoneInfo("Asia/Jakarta")
+APPLY_HOURS_WIB = {2, 8, 14, 20}
 GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 6.1
 GEMINI_MAX_RETRIES = 4
 GEMINI_MAX_ANALYSES_PER_RUN = 10
@@ -66,6 +71,26 @@ def save_history(history: list[str]) -> None:
     with HISTORY_FILE.open("w", encoding="utf-8") as history_file:
         json.dump(history, history_file, indent=2, ensure_ascii=False)
         history_file.write("\n")
+
+
+def load_queue() -> list[dict[str, str]]:
+    if not QUEUE_FILE.exists():
+        return []
+    with QUEUE_FILE.open("r", encoding="utf-8") as queue_file:
+        queue = json.load(queue_file)
+    if not isinstance(queue, list) or not all(
+        isinstance(job, dict)
+        and all(isinstance(job.get(key), str) for key in ("title", "link", "snippet"))
+        for job in queue
+    ):
+        raise ValueError(f"{QUEUE_FILE} must contain a JSON array of job records")
+    return queue
+
+
+def save_queue(queue: list[dict[str, str]]) -> None:
+    with QUEUE_FILE.open("w", encoding="utf-8") as queue_file:
+        json.dump(queue, queue_file, indent=2, ensure_ascii=False)
+        queue_file.write("\n")
 
 
 def search_serper(query: str, *, recent_only: bool = True) -> list[dict]:
@@ -328,26 +353,42 @@ def send_application(application: JobApplication) -> None:
         server.send_message(message)
 
 
+def search_query_for_hour(hour: int) -> str:
+    return SEARCH_QUERIES[hour % len(SEARCH_QUERIES)]
+
+
 def main() -> None:
     history = load_history()
     applied_addresses = {address.casefold() for address in history}
-    jobs_by_link = {}
-    gemini_analysis_count = 0
-    for query in SEARCH_QUERIES:
-        print(f"Searching with query: {query}")
-        for job in search_serper(query):
-            link = job.get("link", "").strip()
-            if link:
-                jobs_by_link.setdefault(link, job)
-
-    for job in jobs_by_link.values():
-        if gemini_analysis_count >= GEMINI_MAX_ANALYSES_PER_RUN:
-            print(
-                f"Stopping after {GEMINI_MAX_ANALYSES_PER_RUN} Gemini analyses "
-                "to keep usage within the free-tier request limits"
+    queue = load_queue()
+    queued_links = {job["link"] for job in queue}
+    now_wib = datetime.now(TIMEZONE)
+    query = search_query_for_hour(now_wib.hour)
+    print(f"Searching with query: {query}")
+    for result in search_serper(query):
+        link = result.get("link", "").strip()
+        if link and link not in queued_links:
+            queue.append(
+                {
+                    "title": str(result.get("title") or ""),
+                    "link": link,
+                    "snippet": str(result.get("snippet") or ""),
+                }
             )
-            break
+            queued_links.add(link)
+    save_queue(queue)
+    print(f"Queued jobs: {len(queue)}")
 
+    if now_wib.hour not in APPLY_HOURS_WIB:
+        print(
+            f"Search-only run at {now_wib:%H:%M} WIB; applications are sent "
+            f"only at {sorted(APPLY_HOURS_WIB)} WIB"
+        )
+        return
+
+    gemini_analysis_count = 0
+    while queue and gemini_analysis_count < GEMINI_MAX_ANALYSES_PER_RUN:
+        job = queue[0]
         title = job.get("title", "")
         link = job.get("link", "")
         snippet = job.get("snippet", "")
@@ -357,6 +398,8 @@ def main() -> None:
         application = analyze_and_draft(title, link, snippet)
         if not application.valid:
             print(f"Skipping {link}: {application.reason}")
+            queue.pop(0)
+            save_queue(queue)
             continue
 
         address = application.hr_email.strip()
@@ -367,14 +410,20 @@ def main() -> None:
                     f"Skipping {link}: no verifiable recruitment email on the "
                     "company's official domain"
                 )
+                queue.pop(0)
+                save_queue(queue)
                 continue
             address, contact_source = contact
             print(f"Found company recruitment contact at {contact_source}")
         if not is_valid_email(address):
             print(f"Skipping {link}: recruitment email is invalid")
+            queue.pop(0)
+            save_queue(queue)
             continue
         if address.casefold() in applied_addresses:
             print(f"Skipping {address}: already present in application history")
+            queue.pop(0)
+            save_queue(queue)
             continue
 
         application.hr_email = address
@@ -385,6 +434,8 @@ def main() -> None:
         history.append(address)
         applied_addresses.add(address.casefold())
         save_history(history)
+        queue.pop(0)
+        save_queue(queue)
         print(f"Application sent to {address} for {application.role_title}")
         time.sleep(random.uniform(3, 8))
 
