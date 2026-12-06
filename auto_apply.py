@@ -32,10 +32,10 @@ GMAIL_USER = os.environ["GMAIL_USER"]
 GMAIL_APP_PASSWORD = os.environ["GMAIL_APP_PASSWORD"]
 
 SEARCH_QUERIES = [
-    '("lowongan" OR "hiring" OR "we are hiring") ("fullstack" OR "frontend" OR "backend" OR "software engineer" OR "product engineer") ("remote" OR "wfh" OR "wfa" OR "internship") ("@" OR "email" OR "cv") site:linkedin.com/posts',
-    '("hiring" OR "lowongan") ("UI/UX" OR "Product Manager" OR "Product Management" OR "Product Designer" OR "QA" OR "Quality Assurance" OR "tester") ("remote" OR "internship" OR "hybrid" OR "freelance") ("@" OR "kirim cv") site:linkedin.com/posts',
-    '("lowongan" OR "hiring" OR "internship" OR "magang") ("IT support" OR "graphic designer" OR "web developer" OR "react" OR "QA" OR "UI UX" OR "product engineer" OR "product designer" OR "product management") ("remote" OR "wfh" OR "internship" OR "freelance") ("email" OR "kirim cv" OR "send your cv") -site:linkedin.com -pialang -trading',
-    '("lowongan" OR "hiring" OR "internship" OR "magang") ("software engineer" OR "frontend" OR "backend" OR "IT support" OR "graphic design" OR "QA" OR "product engineer" OR "product designer" OR "product management") ("remote" OR "wfh" OR "hybrid" OR "freelance") site:glints.com OR site:kalibrr.com OR site:techinasia.com OR site:dealls.com',
+    '("lowongan" OR "hiring" OR "we are hiring") ("Indonesia" OR "Jakarta" OR "Jabodetabek") ("fullstack" OR "frontend" OR "backend" OR "software engineer" OR "product engineer") ("remote" OR "wfh" OR "wfa" OR "internship" OR "hybrid") ("@" OR "email" OR "cv") site:linkedin.com/posts',
+    '("hiring" OR "lowongan") ("Indonesia" OR "Jakarta" OR "Jabodetabek") ("UI/UX" OR "Product Manager" OR "Product Management" OR "Product Designer" OR "QA" OR "Quality Assurance" OR "tester") ("remote" OR "internship" OR "hybrid" OR "freelance") ("@" OR "kirim cv") site:linkedin.com/posts',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("Indonesia" OR "Jakarta" OR "Jabodetabek" OR "remote worldwide" OR "work from anywhere") ("IT support" OR "graphic designer" OR "web developer" OR "react" OR "QA" OR "UI UX" OR "product engineer" OR "product designer" OR "product management") ("email" OR "kirim cv" OR "send your cv") -site:linkedin.com -pialang -trading',
+    '("lowongan" OR "hiring" OR "internship" OR "magang") ("Indonesia" OR "Jakarta" OR "Jabodetabek" OR "remote worldwide" OR "work from anywhere") ("software engineer" OR "frontend" OR "backend" OR "IT support" OR "graphic design" OR "QA" OR "product engineer" OR "product designer" OR "product management") (site:glints.com OR site:kalibrr.com OR site:techinasia.com OR site:dealls.com)',
 ]
 
 
@@ -233,6 +233,11 @@ DATA PELAMAR:
 - Link CV: {LINK_CV}
 - Link Portofolio: {LINK_PORTO}
 - Prioritas skema (urut): Remote, Internship, WFH/WFA, Freelance, Hybrid.
+- Geografi: utamakan lowongan Indonesia, Jakarta, atau Jabodetabek. Remote
+  lintas negara/work-from-anywhere diperbolehkan. valid=false jika lowongan
+  mewajibkan berada di negara tertentu, memiliki pembatasan izin kerja negara
+  tertentu, atau hanya menyediakan onsite/WFO penuh di luar Indonesia tanpa
+  opsi remote/hybrid yang jelas.
 - Role yang dicari: Fullstack Developer, Frontend Developer, Backend Developer
   level junior/intern (utamakan tugas backend yang sesuai kemampuan dasar seperti
   REST API), QA manual/automation, UI/UX Designer, Product Designer, Product
@@ -252,6 +257,10 @@ ATURAN FILTER:
    judi online, MLM, atau aktivitas mencurigakan lainnya.
 4. valid=false jika posisi mewajibkan pengalaman senior (>3 tahun) atau wajib
    WFO penuh di luar Jabodetabek tanpa opsi remote/hybrid.
+   Remote lintas negara hanya valid jika lowongan tidak membatasi kandidat
+   berdasarkan negara atau wilayah kerja tertentu dan dapat dilakukan dari
+   Indonesia. Lowongan yang hanya menerima kandidat Amerika Serikat, Inggris,
+   India, Singapura, atau negara lain secara spesifik adalah valid=false.
 5. Prioritaskan skema dan role sesuai urutan preferensi pelamar. Product
    Engineer, Product Designer, dan Product Management juga termasuk role yang
    dicari. Untuk role di luar daftar, valid=true hanya jika tanggung jawabnya
