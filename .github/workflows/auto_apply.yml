@@ -3,7 +3,7 @@ name: Auto Apply
 on:
   schedule:
     # Search hourly; the script sends applications only at 02:00, 08:00, 14:00, and 20:00 WIB.
-    - cron: "0 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
