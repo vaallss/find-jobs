@@ -7,6 +7,15 @@ on:
     # Retry the apply window later in the same WIB hour if the primary run was missed.
     - cron: "47 19,1,7,13 * * *"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Search only, or explicitly send applications from the queue now"
+        required: true
+        type: choice
+        options:
+          - search-only
+          - apply-queue
+        default: search-only
 
 permissions:
   contents: write
@@ -36,6 +45,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          FORCE_APPLY: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'apply-queue' }}
         run: python auto_apply.py
 
       - name: Save application history

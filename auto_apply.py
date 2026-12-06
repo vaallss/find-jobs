@@ -16,7 +16,6 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel
 
-
 # --- KONFIGURASI PROFIL ---
 NAMA_LENGKAP = "Iqbal Apriand Juartono"
 LINK_CV = "https://drive.google.com/file/d/1fvlfttZBeApkaD-4eUW4QYIkciKtsnKr/view?usp=drive_link"
@@ -29,6 +28,7 @@ GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 6.1
 GEMINI_MAX_RETRIES = 4
 GEMINI_MAX_ANALYSES_PER_RUN = 10
 GEMINI_BATCH_SIZE = 10
+FORCE_APPLY = os.environ.get("FORCE_APPLY", "false").casefold() == "true"
 _last_gemini_request_at: float | None = None
 
 # --- CREDENTIALS DARI GITHUB SECRETS ---
@@ -402,11 +402,17 @@ def main() -> None:
     save_queue(queue)
     print(f"Queued jobs: {len(queue)}")
 
-    if now_wib.hour not in APPLY_HOURS_WIB:
+    if now_wib.hour not in APPLY_HOURS_WIB and not FORCE_APPLY:
         print(
             f"Search-only run at {now_wib:%H:%M} WIB; applications are sent "
             f"only at {sorted(APPLY_HOURS_WIB)} WIB"
         )
+        return
+
+    if FORCE_APPLY and now_wib.hour not in APPLY_HOURS_WIB:
+        print(f"Manual apply override at {now_wib:%H:%M} WIB")
+    if not queue:
+        print("No jobs are queued for application")
         return
 
     analyses_remaining = GEMINI_MAX_ANALYSES_PER_RUN
