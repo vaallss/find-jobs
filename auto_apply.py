@@ -22,6 +22,7 @@ LINK_PORTO = "https://iqbalapriand.my.id"
 HISTORY_FILE = Path(__file__).with_name("applied_history.json")
 GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 4.1
 GEMINI_MAX_RETRIES = 4
+GEMINI_MAX_ANALYSES_PER_RUN = 12
 _last_gemini_request_at: float | None = None
 
 # --- CREDENTIALS DARI GITHUB SECRETS ---
@@ -199,7 +200,14 @@ def generate_content_with_backoff(client: genai.Client, **kwargs):
         try:
             return client.models.generate_content(**kwargs)
         except genai_errors.APIError as error:
-            if str(error.code) != "429" or attempt == GEMINI_MAX_RETRIES:
+            error_code = getattr(error, "code", None)
+            status_code = getattr(error, "status_code", None)
+            is_rate_limit = (
+                str(error_code) == "429"
+                or str(status_code) == "429"
+                or "429" in str(error)
+            )
+            if not is_rate_limit or attempt == GEMINI_MAX_RETRIES:
                 raise
             backoff = min(2**attempt, 30) + random.uniform(0, 1)
             print(
@@ -313,6 +321,7 @@ def main() -> None:
     history = load_history()
     applied_addresses = {address.casefold() for address in history}
     jobs_by_link = {}
+    gemini_analysis_count = 0
     for query in SEARCH_QUERIES:
         print(f"Searching with query: {query}")
         for job in search_serper(query):
@@ -321,11 +330,19 @@ def main() -> None:
                 jobs_by_link.setdefault(link, job)
 
     for job in jobs_by_link.values():
+        if gemini_analysis_count >= GEMINI_MAX_ANALYSES_PER_RUN:
+            print(
+                f"Stopping after {GEMINI_MAX_ANALYSES_PER_RUN} Gemini analyses "
+                "to keep usage within the free-tier request limits"
+            )
+            break
+
         title = job.get("title", "")
         link = job.get("link", "")
         snippet = job.get("snippet", "")
         source_text = f"{title}\n{snippet}"
 
+        gemini_analysis_count += 1
         application = analyze_and_draft(title, link, snippet)
         if not application.valid:
             print(f"Skipping {link}: {application.reason}")
