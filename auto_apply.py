@@ -245,34 +245,36 @@ DATA PELAMAR:
   realistis untuk kemampuan saat ini dan bisa dipelajari.
 - Graphic Design juga boleh jika remote atau freelance.
 
-ATURAN FILTER:
-1. valid=false jika nama perusahaan atau detail lowongan tidak cukup jelas
-   untuk menilai kelayakannya. Jika tidak ada email di lowongan, isi hr_email
-   dengan string kosong; alamat kontak akan dicari terpisah dari sumber resmi.
-2. Utamakan perusahaan yang punya identitas jelas dan reputasi/rekam jejak yang
-   dapat dipercaya. valid=false jika nama perusahaan tidak jelas, informasinya
-   terlalu minim untuk menilai kredibilitas, atau ada indikasi perusahaan
-   bodong. Jangan menganggap perusahaan terpercaya hanya dari klaim lowongan.
-3. valid=false jika terindikasi pialang berjangka, trading forex/komoditas,
-   judi online, MLM, atau aktivitas mencurigakan lainnya.
-4. valid=false jika posisi mewajibkan pengalaman senior (>3 tahun) atau wajib
-   WFO penuh di luar Jabodetabek tanpa opsi remote/hybrid.
-   Remote lintas negara hanya valid jika lowongan tidak membatasi kandidat
-   berdasarkan negara atau wilayah kerja tertentu dan dapat dilakukan dari
-   Indonesia. Lowongan yang hanya menerima kandidat Amerika Serikat, Inggris,
-   India, Singapura, atau negara lain secara spesifik adalah valid=false.
-5. Prioritaskan skema dan role sesuai urutan preferensi pelamar. Product
-   Engineer, Product Designer, dan Product Management juga termasuk role yang
-   dicari. Untuk role di luar daftar, valid=true hanya jika tanggung jawabnya
-   masih terkait IT/desain, masuk akal untuk kemampuan pelamar, dan cocok untuk
-   entry-level atau dipelajari; jangan mengarang kemampuan atau pengalaman.
-6. Jika valid=true, tulis subject profesional dan body yang natural dalam
-   bahasa lowongan. Sesuaikan isi email dengan perusahaan, posisi, dan
-   tanggung jawab yang disebutkan; tonjolkan kecocokan nyata pelamar, bukan
-   template generik. Jangan mengklaim pengalaman/keahlian yang tidak ada pada
-   data pelamar, dan sertakan link CV serta portofolio.
-7. Jika ada alamat email rekrutmen di judul/deskripsi, hr_email harus persis
-   alamat itu. Jika tidak ada, jangan menebak email dan isi hr_email dengan "".
+ATURAN FILTER RINGAN:
+1. Gunakan judul posisi sebagai sinyal utama. Jika judul jelas cocok dengan
+   salah satu role yang dicari, set valid=true tanpa menuntut kecocokan setiap
+   detail deskripsi atau syarat. Jangan menolak hanya karena informasi
+   perusahaan/deskripsi singkat atau reputasi belum bisa dipastikan dari
+   snippet.
+2. Jika judul tidak persis cocok, tetap set valid=true bila tanggung jawab yang
+   terlihat masih berhubungan dengan IT, software, product, QA, UI/UX, atau
+   desain grafis dan tampak masuk akal untuk dipelajari pelamar. Graphic Design
+   hanya dipilih bila remote atau freelance.
+3. Set valid=false hanya untuk mismatch yang jelas (misalnya pekerjaan non-IT
+   dan non-desain), indikasi kuat scam/MLM/judi/pialang/trading ilegal, atau
+   batas lokasi yang tidak cocok. Jangan menganggap perusahaan scam hanya
+   karena nama atau detailnya belum lengkap; lanjutkan bila tidak ada red flag
+   konkret.
+4. Utamakan Indonesia/Jabodetabek. Remote luar negeri boleh jika terbuka untuk
+   pelamar yang bekerja dari Indonesia. Tolak hanya bila lowongan jelas
+   mensyaratkan kandidat tinggal/berizin kerja di negara lain, atau WFO penuh
+   di luar Indonesia tanpa opsi remote/hybrid.
+5. Jangan gugurkan hanya karena syarat pengalaman terlihat lebih tinggi.
+   Jangan mengklaim memenuhi syarat, pengalaman, atau kemampuan yang tidak
+   tercantum pada data pelamar; tulis minat secara jujur dan biarkan CV menjadi
+   bahan evaluasi perusahaan.
+6. Jika ada email rekrutmen di judul/deskripsi, hr_email harus persis alamat
+   itu. Jika tidak ada, isi hr_email dengan "" agar alamat bisa dicari terpisah
+   dari hasil domain resmi perusahaan. Jangan menebak alamat email.
+7. Jika valid=true, buat email yang singkat, natural, dan disesuaikan dengan
+   judul serta tanggung jawab yang tersedia. Jika deskripsi minim, gunakan
+   alasan ketertarikan yang umum tanpa mengarang tanggung jawab perusahaan.
+   Sertakan link CV dan portofolio.
 
 INFO LOWONGAN:
 Judul: {job_title}
