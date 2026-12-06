@@ -20,9 +20,9 @@ NAMA_LENGKAP = "Iqbal Apriand Juartono"
 LINK_CV = "https://drive.google.com/file/d/1fvlfttZBeApkaD-4eUW4QYIkciKtsnKr/view?usp=drive_link"
 LINK_PORTO = "https://iqbalapriand.my.id"
 HISTORY_FILE = Path(__file__).with_name("applied_history.json")
-GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 4.1
+GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 6.1
 GEMINI_MAX_RETRIES = 4
-GEMINI_MAX_ANALYSES_PER_RUN = 12
+GEMINI_MAX_ANALYSES_PER_RUN = 10
 _last_gemini_request_at: float | None = None
 
 # --- CREDENTIALS DARI GITHUB SECRETS ---
