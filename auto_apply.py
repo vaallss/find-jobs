@@ -26,7 +26,7 @@ TIMEZONE = ZoneInfo("Asia/Jakarta")
 APPLY_HOURS_WIB = {2, 8, 14, 20}
 GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 6.1
 GEMINI_MAX_RETRIES = 4
-GEMINI_MAX_ANALYSES_PER_RUN = 10
+GEMINI_MAX_ANALYSES_PER_RUN = 40
 GEMINI_BATCH_SIZE = 10
 FORCE_APPLY = os.environ.get("FORCE_APPLY", "false").casefold() == "true"
 _last_gemini_request_at: float | None = None
