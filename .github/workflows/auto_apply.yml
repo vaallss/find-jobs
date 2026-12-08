@@ -6,6 +6,8 @@ on:
     - cron: "17 * * * *"
     # Retry the apply window later in the same WIB hour if the primary run was missed.
     - cron: "47 19,1,7,13 * * *"
+    # A final retry 30 minutes after the primary apply window.
+    - cron: "27 20,2,8,14 * * *"
   workflow_dispatch:
     inputs:
       mode:

@@ -28,6 +28,7 @@ GEMINI_MIN_REQUEST_INTERVAL_SECONDS = 6.1
 GEMINI_MAX_RETRIES = 4
 GEMINI_MAX_ANALYSES_PER_RUN = 40
 GEMINI_BATCH_SIZE = 10
+MAX_SEND_PER_RUN = 20
 FORCE_APPLY = os.environ.get("FORCE_APPLY", "false").casefold() == "true"
 _last_gemini_request_at: float | None = None
 
@@ -416,13 +417,26 @@ def main() -> None:
         return
 
     analyses_remaining = GEMINI_MAX_ANALYSES_PER_RUN
+    sent_this_run = 0
     while queue and analyses_remaining > 0:
+        if sent_this_run >= MAX_SEND_PER_RUN:
+            print(
+                f"Stopping after {MAX_SEND_PER_RUN} applications "
+                "to stay within a conservative Gmail sending limit"
+            )
+            break
         batch_size = min(GEMINI_BATCH_SIZE, analyses_remaining, len(queue))
         jobs = queue[:batch_size]
         applications = analyze_and_draft_batch(jobs)
         analyses_remaining -= batch_size
 
         for job, application in zip(jobs, applications):
+            if sent_this_run >= MAX_SEND_PER_RUN:
+                print(
+                    f"Stopping after {MAX_SEND_PER_RUN} applications "
+                    "to stay within a conservative Gmail sending limit"
+                )
+                break
             link = job["link"]
             source_text = f'{job["title"]}\n{job["snippet"]}'
             if not application.valid:
@@ -432,7 +446,24 @@ def main() -> None:
                 continue
 
             address = application.hr_email.strip()
-            if not address or address.casefold() not in source_text.casefold():
+            if address and address.casefold() in source_text.casefold():
+                address = next(
+                    (
+                        candidate
+                        for candidate in extract_emails(source_text)
+                        if candidate.casefold() == address.casefold()
+                    ),
+                    address,
+                )
+            elif address:
+                address = ""
+
+            if not address:
+                public_addresses = extract_emails(source_text)
+                if public_addresses:
+                    address = public_addresses[0]
+
+            if not address:
                 contact = search_official_recruitment_email(application.company_name)
                 if contact is None:
                     print(
@@ -465,6 +496,7 @@ def main() -> None:
             save_history(history)
             queue.pop(0)
             save_queue(queue)
+            sent_this_run += 1
             print(f"Application sent to {address} for {application.role_title}")
             time.sleep(random.uniform(3, 8))
 
