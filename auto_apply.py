@@ -29,6 +29,7 @@ GEMINI_MAX_RETRIES = 4
 GEMINI_MAX_ANALYSES_PER_RUN = 40
 GEMINI_BATCH_SIZE = 10
 MAX_SEND_PER_RUN = 20
+GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite")
 FORCE_APPLY = os.environ.get("FORCE_APPLY", "false").casefold() == "true"
 _last_gemini_request_at: float | None = None
 
@@ -220,34 +221,62 @@ def search_official_recruitment_email(company_name: str) -> tuple[str, str] | No
 def generate_content_with_backoff(client: genai.Client, **kwargs):
     global _last_gemini_request_at
 
-    for attempt in range(GEMINI_MAX_RETRIES + 1):
-        if _last_gemini_request_at is not None:
-            elapsed = time.monotonic() - _last_gemini_request_at
-            wait_seconds = GEMINI_MIN_REQUEST_INTERVAL_SECONDS - elapsed
-            if wait_seconds > 0:
-                time.sleep(wait_seconds)
+    primary_model = kwargs.pop("model", GEMINI_MODELS[0])
+    models = (primary_model, *GEMINI_MODELS)
+    attempted_models = []
 
-        _last_gemini_request_at = time.monotonic()
-        try:
-            return client.models.generate_content(**kwargs)
-        except genai_errors.APIError as error:
-            error_code = getattr(error, "code", None)
-            status_code = getattr(error, "status_code", None)
-            is_rate_limit = (
-                str(error_code) == "429"
-                or str(status_code) == "429"
-                or "429" in str(error)
-            )
-            if not is_rate_limit or attempt == GEMINI_MAX_RETRIES:
-                raise
-            backoff = min(2**attempt, 30) + random.uniform(0, 1)
-            print(
-                f"Gemini rate limit reached; retrying in {backoff:.1f}s "
-                f"(attempt {attempt + 1}/{GEMINI_MAX_RETRIES})"
-            )
-            time.sleep(backoff)
+    for model in dict.fromkeys(models):
+        attempted_models.append(model)
+        for attempt in range(GEMINI_MAX_RETRIES + 1):
+            if _last_gemini_request_at is not None:
+                elapsed = time.monotonic() - _last_gemini_request_at
+                wait_seconds = GEMINI_MIN_REQUEST_INTERVAL_SECONDS - elapsed
+                if wait_seconds > 0:
+                    time.sleep(wait_seconds)
 
-    raise RuntimeError("Gemini request retries exhausted")
+            _last_gemini_request_at = time.monotonic()
+            try:
+                return client.models.generate_content(model=model, **kwargs)
+            except genai_errors.APIError as error:
+                error_code = getattr(error, "code", None)
+                status_code = getattr(error, "status_code", None)
+                error_text = str(error)
+                is_rate_limit = (
+                    str(error_code) == "429"
+                    or str(status_code) == "429"
+                    or "429" in error_text
+                )
+                is_unavailable = (
+                    str(error_code) == "503"
+                    or str(status_code) == "503"
+                    or "503" in error_text
+                    or "UNAVAILABLE" in error_text.upper()
+                    or "high demand" in error_text.casefold()
+                )
+                if not (is_rate_limit or is_unavailable):
+                    raise
+
+                kind = "503 demand" if is_unavailable else "429 rate limit"
+                if attempt == GEMINI_MAX_RETRIES:
+                    if model == attempted_models[-1]:
+                        break
+                    break
+
+                if is_unavailable:
+                    backoff = min(8 * (2**attempt), 40) + random.uniform(0, 1)
+                else:
+                    backoff = min(2**attempt, 30) + random.uniform(0, 1)
+                print(
+                    f"Gemini {kind} on {model}; retrying in {backoff:.1f}s "
+                    f"(attempt {attempt + 1}/{GEMINI_MAX_RETRIES})"
+                )
+                time.sleep(backoff)
+
+    raise RuntimeError(
+        "Gemini request retries exhausted for models: "
+        + ", ".join(dict.fromkeys(models))
+    )
+
 
 
 def analyze_and_draft_batch(
